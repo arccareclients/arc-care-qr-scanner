@@ -1,74 +1,4 @@
 
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Arc Care QR and Barcode Scanner</title>
-
-  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-
-  <style>
-    body {
-      font-family: Arial, sans-serif;
-      max-width: 520px;
-      margin: 25px auto;
-      padding: 16px;
-      color: #17324d;
-      text-align: center;
-    }
-
-    h2 { color: #1f4e78; }
-
-    #reader {
-      width: 100%;
-      margin: 20px auto;
-    }
-
-    button {
-      padding: 13px 20px;
-      border: 0;
-      border-radius: 7px;
-      background: #1f4e78;
-      color: white;
-      font-size: 16px;
-      cursor: pointer;
-    }
-
-    #message {
-      margin: 18px 0;
-      padding: 12px;
-      background: #f0f4f8;
-      border-radius: 7px;
-      overflow-wrap: anywhere;
-    }
-  </style>
-</head>
-
-<body>
-
-  <h2>Arc Care Solutions</h2>
-  <p id="scannerTitle">Occupational Health Camp QR Scanner</p>
-
-  <div id="reader"></div>
-
-  <button id="startButton" onclick="startScanner()">
-    Start Camera
-  </button>
-
-  <button id="stopButton"
-          onclick="stopScanner()"
-          style="display:none">
-    Stop Camera
-  </button>
-
-  <div id="message">
-    Tap Start Camera and allow camera access.
-  </div>
-
-<script>
-
-  
 <script>
 let scanner = null;
 let running = false;
@@ -229,7 +159,3 @@ async function stopScanner() {
   showMessage("Camera stopped. Tap Start Camera to scan again.");
 }
 </script>
-
-
-</body>
-</html>
