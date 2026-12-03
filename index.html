@@ -3,183 +3,101 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Arc Care QR Scanner</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Arc Care QR and Barcode Scanner</title>
 
-  <!-- QR and Barcode Scanner Library -->
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 
   <style>
-    * {
-      box-sizing: border-box;
-    }
-
     body {
-      margin: 0;
-      padding: 20px;
       font-family: Arial, sans-serif;
-      background: #f3f6fa;
+      max-width: 520px;
+      margin: 25px auto;
+      padding: 16px;
+      color: #17324d;
       text-align: center;
-      color: #263238;
     }
 
-    .container {
-      max-width: 480px;
-      margin: 20px auto;
-      padding: 22px;
-      background: white;
-      border-radius: 14px;
-      box-shadow: 0 3px 15px rgba(0,0,0,0.10);
-    }
-
-    h2 {
-      font-size: 21px;
-      color: #174a75;
-      margin-top: 5px;
-      margin-bottom: 20px;
-    }
+    h2 { color: #1f4e78; }
 
     #reader {
       width: 100%;
-      min-height: 250px;
-      margin: 15px auto;
-      overflow: hidden;
+      margin: 20px auto;
     }
 
     button {
-      width: 100%;
-      padding: 15px;
-      margin-top: 12px;
-      border: none;
-      border-radius: 8px;
-      background: #1769aa;
+      padding: 13px 20px;
+      border: 0;
+      border-radius: 7px;
+      background: #1f4e78;
       color: white;
-      font-size: 17px;
-      font-weight: bold;
+      font-size: 16px;
       cursor: pointer;
     }
 
-    button:disabled {
-      background: #9eabb5;
-      cursor: not-allowed;
-    }
-
-    #stopButton {
-      background: #c62828;
-      display: none;
-    }
-
     #message {
-      margin-top: 18px;
+      margin: 18px 0;
       padding: 12px;
-      border-radius: 8px;
-      background: #edf3f8;
-      font-size: 14px;
-      line-height: 1.5;
+      background: #f0f4f8;
+      border-radius: 7px;
       overflow-wrap: anywhere;
-    }
-
-    .footer {
-      margin-top: 18px;
-      font-size: 12px;
-      color: #777;
     }
   </style>
 </head>
 
 <body>
 
-<div class="container">
-
-  <h2 id="scannerTitle">Arc Care – Employee QR Scanner</h2>
+  <h2>Arc Care Solutions</h2>
+  <p id="scannerTitle">Occupational Health Camp QR Scanner</p>
 
   <div id="reader"></div>
 
-  <button id="startButton" type="button">
+  <button id="startButton" onclick="startScanner()">
     Start Camera
   </button>
 
-  <button id="stopButton" type="button">
+  <button id="stopButton"
+          onclick="stopScanner()"
+          style="display:none">
     Stop Camera
   </button>
 
   <div id="message">
-    Tap Start Camera to begin scanning.
+    Tap Start Camera and allow camera access.
   </div>
-
-  <div class="footer">
-    Arc Care Solutions Pvt. Ltd.
-  </div>
-
-</div>
 
 <script>
-"use strict";
 
-let scanner = null;
-let running = false;
-let completed = false;
-let starting = false;
+  let scanner = null;
+  let running = false;
+  let completed = false;
 
-const params = new URLSearchParams(window.location.search);
-const mode = params.get("mode") || "qr";
-const targetField = params.get("field") || "";
-const isVialScan = mode === "vial";
+  const params = new URLSearchParams(window.location.search);
 
-const startButton = document.getElementById("startButton");
-const stopButton = document.getElementById("stopButton");
-const message = document.getElementById("message");
+  const mode = params.get("mode") || "qr";
+  const targetField = params.get("field") || "";
 
-if (isVialScan) {
-  document.getElementById("scannerTitle").textContent =
-    "Occupational Health Camp – Specimen Barcode Scanner";
-}
+  const isVialScan = mode === "vial";
 
-function showMessage(text) {
-  message.textContent = text;
-}
-
-function showError(error) {
-  let detail = "";
-
-  if (error && error.name) {
-    detail = error.name + ": ";
+  if (isVialScan) {
+    document.getElementById("scannerTitle").textContent =
+      "Occupational Health Camp – Specimen Barcode Scanner";
   }
 
-  detail += error && error.message
-    ? error.message
-    : String(error);
-
-  showMessage("Camera error: " + detail);
-}
-
-async function startScanner() {
-
-  if (running || starting || completed) {
-    return;
+  function showMessage(text) {
+    document.getElementById("message").textContent = text;
   }
 
-  if (!window.isSecureContext) {
-    showMessage(
-      "Camera requires a secure HTTPS connection. Open the GitHub Pages HTTPS address."
-    );
-    return;
-  }
+  async function startScanner() {
 
-  if (typeof Html5Qrcode === "undefined") {
-    showMessage(
-      "Scanner library did not load. Check your internet connection and reload this page."
-    );
-    return;
-  }
+    if (running || completed) return;
 
-  starting = true;
-  startButton.disabled = true;
-  showMessage("Requesting camera permission...");
+    if (typeof Html5Qrcode === "undefined") {
+      showMessage("Scanner library failed to load. Check internet.");
+      return;
+    }
 
-  try {
-
-    const formats = [
+    const supportedFormats = [
       Html5QrcodeSupportedFormats.QR_CODE,
       Html5QrcodeSupportedFormats.CODE_128,
       Html5QrcodeSupportedFormats.CODE_39,
@@ -192,170 +110,119 @@ async function startScanner() {
     ];
 
     scanner = new Html5Qrcode("reader", {
-      formatsToSupport: formats,
-      verbose: false
+      formatsToSupport: supportedFormats
     });
 
-    await scanner.start(
-      { facingMode: "environment" },
-      {
-        fps: 10,
-        qrbox: function(viewWidth, viewHeight) {
-          const size = Math.floor(
-            Math.min(viewWidth, viewHeight) * 0.75
-          );
-
-          return {
-            width: size,
-            height: size
-          };
-        }
-      },
-      handleScan,
-      function() {}
-    );
-
-    running = true;
-    starting = false;
-
-    startButton.style.display = "none";
-    startButton.disabled = false;
-    stopButton.style.display = "block";
-
-    showMessage(
-      isVialScan
-        ? "Camera active. Point it at the specimen barcode."
-        : "Camera active. Point it at the employee QR card."
-    );
-
-  } catch (error) {
-
-    running = false;
-    starting = false;
+    showMessage("Requesting camera access...");
 
     try {
-      if (scanner) {
-        await scanner.clear();
-      }
-    } catch (cleanupError) {}
 
-    scanner = null;
+      await scanner.start(
+        { facingMode: "environment" },
+        {
+          fps: 10
+        },
 
-    startButton.disabled = false;
-    startButton.style.display = "block";
-    stopButton.style.display = "none";
+        async function(decodedText) {
 
-    showError(error);
+          if (completed) return;
+
+          completed = true;
+
+          const scannedValue = String(decodedText || "").trim();
+
+          if (!scannedValue) {
+            completed = false;
+            return;
+          }
+
+          showMessage("Code detected. Returning to Arc Care app...");
+
+          try {
+
+            await stopScanner();
+
+            if (window.opener && !window.opener.closed) {
+
+              if (isVialScan) {
+
+                window.opener.postMessage({
+                  type: "ARC_VIAL_BARCODE_SCANNED",
+                  barcode: scannedValue,
+                  fieldId: targetField
+                }, "*");
+
+                showMessage(
+                  "Vial barcode scanned. Return to the Arc Care app."
+                );
+
+              } else {
+
+                window.opener.postMessage({
+                  type: "ARC_QR_SCANNED",
+                  token: scannedValue
+                }, "*");
+
+                showMessage(
+                  "Employee QR scanned. Return to the Arc Care app."
+                );
+
+              }
+
+            } else {
+
+              showMessage(
+                "No parent app found. Close this page and reopen the scanner from Arc Care."
+              );
+
+            }
+
+          } catch (error) {
+
+            showMessage("Scanner error: " + error.message);
+
+          }
+
+        },
+
+        function() {}
+
+      );
+
+      running = true;
+
+      document.getElementById("startButton").style.display = "none";
+      document.getElementById("stopButton").style.display = "inline-block";
+
+      showMessage(
+        isVialScan
+          ? "Camera active. Point it at the vial's linear barcode."
+          : "Camera active. Point it at the employee QR card."
+      );
+
+    } catch (error) {
+
+      showMessage("Camera access failed: " + error);
+      scanner = null;
+
+    }
+
   }
-}
 
-async function handleScan(decodedText) {
-
-  if (completed) return;
-
-  const scannedValue = String(decodedText || "").trim();
-
-  if (!scannedValue) return;
-
-  completed = true;
-
-  showMessage("Code detected. Returning to Arc Care...");
-
-  try {
+  async function stopScanner() {
 
     if (scanner && running) {
+
       await scanner.stop();
-      await scanner.clear();
-    }
-
-  } catch (error) {
-    // Continue with the scanned value.
-  }
-
-  running = false;
-
-  if (!window.opener || window.opener.closed) {
-
-    showMessage(
-      "No parent app found. Please reopen the scanner from Arc Care."
-    );
-
-    completed = false;
-    return;
-  }
-
-  try {
-
-    if (isVialScan) {
-
-      window.opener.postMessage({
-        type: "ARC_VIAL_BARCODE_SCANNED",
-        barcode: scannedValue,
-        fieldId: targetField
-      }, "*");
-
-    } else {
-
-      window.opener.postMessage({
-        type: "ARC_QR_SCANNED",
-        token: scannedValue
-      }, "*");
+      scanner.clear();
 
     }
 
-    showMessage("Scan sent successfully. Returning to Arc Care...");
+    running = false;
 
-    window.opener.focus();
-
-    setTimeout(function() {
-      window.close();
-    }, 1000);
-
-  } catch (error) {
-
-    showMessage(
-      "Unable to return scan result: " + error.message
-    );
-
-    completed = false;
-  }
-}
-
-async function stopScanner() {
-
-  showMessage("Stopping camera...");
-
-  try {
-
-    if (scanner && running) {
-      await scanner.stop();
-      await scanner.clear();
-    }
-
-  } catch (error) {
-
-    showMessage("Camera stop error: " + error.message);
+    document.getElementById("stopButton").style.display = "none";
 
   }
-
-  running = false;
-  starting = false;
-  completed = false;
-  scanner = null;
-
-  startButton.disabled = false;
-  startButton.style.display = "block";
-  stopButton.style.display = "none";
-
-  showMessage(
-    "Camera stopped. Tap Start Camera to scan again."
-  );
-}
-
-// Attach button events after all page elements are available.
-startButton.addEventListener("click", startScanner);
-stopButton.addEventListener("click", stopScanner);
-
 </script>
 
 </body>
