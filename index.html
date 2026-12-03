@@ -144,19 +144,38 @@
 
             if (window.opener && !window.opener.closed) {
 
-              if (isVialScan) {
+  if (isVialScan) {
 
-                window.opener.postMessage({
-                  type: "ARC_VIAL_BARCODE_SCANNED",
-                  barcode: scannedValue,
-                  fieldId: targetField
-                }, "*");
+    window.opener.postMessage({
+      type: "ARC_VIAL_BARCODE_SCANNED",
+      barcode: scannedValue,
+      fieldId: targetField
+    }, "*");
 
-                showMessage(
-                  "Vial barcode scanned. Return to the Arc Care app."
-                );
+    showMessage("Vial barcode scanned. Returning to Arc Care...");
 
-              } else {
+  } else {
+
+    window.opener.postMessage({
+      type: "ARC_QR_SCANNED",
+      token: scannedValue
+    }, "*");
+
+    showMessage("Employee QR scanned. Returning to Arc Care...");
+
+  }
+
+  // Bring the main Arc Care app to the foreground
+  try {
+    window.opener.focus();
+  } catch (e) {}
+
+  // Close the scanner window after sending the result
+  setTimeout(function() {
+    window.close();
+  }, 500);
+
+} else {
 
                 window.opener.postMessage({
                   type: "ARC_QR_SCANNED",
