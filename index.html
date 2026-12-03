@@ -68,36 +68,42 @@
 
 <script>
 
-  let scanner = null;
-  let running = false;
-  let completed = false;
+  
+<script>
+let scanner = null;
+let running = false;
+let completed = false;
 
-  const params = new URLSearchParams(window.location.search);
+const params = new URLSearchParams(window.location.search);
+const mode = params.get("mode") || "qr";
+const targetField = params.get("field") || "";
+const isVialScan = mode === "vial";
 
-  const mode = params.get("mode") || "qr";
-  const targetField = params.get("field") || "";
+if (isVialScan) {
+  document.getElementById("scannerTitle").textContent =
+    "Occupational Health Camp – Specimen Barcode Scanner";
+}
 
-  const isVialScan = mode === "vial";
+function showMessage(text) {
+  document.getElementById("message").textContent = text;
+}
 
-  if (isVialScan) {
-    document.getElementById("scannerTitle").textContent =
-      "Occupational Health Camp – Specimen Barcode Scanner";
+async function startScanner() {
+  if (running || completed) return;
+
+  if (typeof Html5Qrcode === "undefined") {
+    showMessage("Scanner library failed to load. Check internet connection.");
+    return;
   }
 
-  function showMessage(text) {
-    document.getElementById("message").textContent = text;
-  }
+  const startButton = document.getElementById("startButton");
+  const stopButton = document.getElementById("stopButton");
 
-  async function startScanner() {
+  startButton.disabled = true;
+  showMessage("Requesting camera access...");
 
-    if (running || completed) return;
-
-    if (typeof Html5Qrcode === "undefined") {
-      showMessage("Scanner library failed to load. Check internet.");
-      return;
-    }
-
-    const supportedFormats = [
+  try {
+    const formats = [
       Html5QrcodeSupportedFormats.QR_CODE,
       Html5QrcodeSupportedFormats.CODE_128,
       Html5QrcodeSupportedFormats.CODE_39,
@@ -110,127 +116,120 @@
     ];
 
     scanner = new Html5Qrcode("reader", {
-      formatsToSupport: supportedFormats
+      formatsToSupport: formats
     });
 
-    showMessage("Requesting camera access...");
+    await scanner.start(
+      { facingMode: "environment" },
+      { fps: 10 },
+      handleScan,
+      function() {}
+    );
 
-    try {
+    running = true;
+    startButton.style.display = "none";
+    startButton.disabled = false;
+    stopButton.style.display = "inline-block";
 
-      await scanner.start(
-        { facingMode: "environment" },
-        {
-          fps: 10
-        },
+    showMessage(
+      isVialScan
+        ? "Camera active. Point it at the vial barcode."
+        : "Camera active. Point it at the employee QR card."
+    );
 
-        async function(decodedText) {
+  } catch (error) {
+    scanner = null;
+    running = false;
+    startButton.disabled = false;
+    startButton.style.display = "inline-block";
+    stopButton.style.display = "none";
 
-          if (completed) return;
-
-          completed = true;
-
-          const scannedValue = String(decodedText || "").trim();
-
-          if (!scannedValue) {
-            completed = false;
-            return;
-          }
-
-          showMessage("Code detected. Returning to Arc Care app...");
-
-          try {
-
-            await stopScanner();
-
-            if (window.opener && !window.opener.closed) {
-
-  // Send the scanned result to the main Arc Care app
-  if (isVialScan) {
-
-    window.opener.postMessage({
-      type: "ARC_VIAL_BARCODE_SCANNED",
-      barcode: scannedValue,
-      fieldId: targetField
-    }, "*");
-
-    showMessage("Vial barcode scanned. Returning to Arc Care...");
-
-  } else {
-
-    window.opener.postMessage({
-      type: "ARC_QR_SCANNED",
-      token: scannedValue
-    }, "*");
-
-    showMessage("Employee QR scanned. Returning to Arc Care...");
-
+    showMessage("Camera access failed: " + error);
   }
-
-  // Bring the main app into focus
-  window.opener.focus();
-
-  // Close scanner after sending the result
-  setTimeout(function() {
-    window.close();
-  }, 1000);
-
-} else {
-
-  showMessage(
-    "No parent app found. Please reopen the scanner from Arc Care."
-  );
-
 }
 
-            }
+async function handleScan(decodedText) {
+  if (completed) return;
 
-          } catch (error) {
+  const scannedValue = String(decodedText || "").trim();
+  if (!scannedValue) return;
 
-            showMessage("Scanner error: " + error.message);
+  completed = true;
+  showMessage("Code detected. Returning to Arc Care...");
 
-          }
-
-        },
-
-        function() {}
-
-      );
-
-      running = true;
-
-      document.getElementById("startButton").style.display = "none";
-      document.getElementById("stopButton").style.display = "inline-block";
-
-      showMessage(
-        isVialScan
-          ? "Camera active. Point it at the vial's linear barcode."
-          : "Camera active. Point it at the employee QR card."
-      );
-
-    } catch (error) {
-
-      showMessage("Camera access failed: " + error);
-      scanner = null;
-
-    }
-
-  }
-
-  async function stopScanner() {
-
+  // Stop camera before sending the result
+  try {
     if (scanner && running) {
-
       await scanner.stop();
       scanner.clear();
+    }
+  } catch (error) {
+    // Continue sending the scanned value even if camera cleanup fails
+  }
 
+  running = false;
+
+  if (!window.opener || window.opener.closed) {
+    showMessage(
+      "No parent app found. Please reopen the scanner from Arc Care."
+    );
+    completed = false;
+    return;
+  }
+
+  try {
+    if (isVialScan) {
+      window.opener.postMessage({
+        type: "ARC_VIAL_BARCODE_SCANNED",
+        barcode: scannedValue,
+        fieldId: targetField
+      }, "*");
+
+      showMessage("Vial barcode sent. Returning to Arc Care...");
+
+    } else {
+      window.opener.postMessage({
+        type: "ARC_QR_SCANNED",
+        token: scannedValue
+      }, "*");
+
+      showMessage("Employee QR sent. Returning to Arc Care...");
     }
 
-    running = false;
+    window.opener.focus();
 
-    document.getElementById("stopButton").style.display = "none";
+    setTimeout(function() {
+      window.close();
+    }, 1000);
 
+  } catch (error) {
+    showMessage("Unable to return scan result: " + error.message);
+    completed = false;
   }
+}
+
+async function stopScanner() {
+  try {
+    if (scanner && running) {
+      await scanner.stop();
+      scanner.clear();
+    }
+  } catch (error) {
+    showMessage("Camera stop error: " + error.message);
+  }
+
+  running = false;
+  completed = false;
+  scanner = null;
+
+  document.getElementById("startButton").disabled = false;
+  document.getElementById("startButton").style.display = "inline-block";
+  document.getElementById("stopButton").style.display = "none";
+
+  showMessage("Camera stopped. Tap Start Camera to scan again.");
+}
 </script>
+
 
 </body>
 </html>
