@@ -144,6 +144,7 @@
 
             if (window.opener && !window.opener.closed) {
 
+  // Send the scanned result to the main Arc Care app
   if (isVialScan) {
 
     window.opener.postMessage({
@@ -165,34 +166,21 @@
 
   }
 
-  // Bring the main Arc Care app to the foreground
-  try {
-    window.opener.focus();
-  } catch (e) {}
+  // Bring the main app into focus
+  window.opener.focus();
 
-  // Close the scanner window after sending the result
+  // Close scanner after sending the result
   setTimeout(function() {
     window.close();
-  }, 500);
+  }, 1000);
 
 } else {
 
-                window.opener.postMessage({
-                  type: "ARC_QR_SCANNED",
-                  token: scannedValue
-                }, "*");
+  showMessage(
+    "No parent app found. Please reopen the scanner from Arc Care."
+  );
 
-                showMessage(
-                  "Employee QR scanned. Return to the Arc Care app."
-                );
-
-              }
-
-            } else {
-
-              showMessage(
-                "No parent app found. Close this page and reopen the scanner from Arc Care."
-              );
+}
 
             }
 
